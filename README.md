@@ -214,3 +214,12 @@ endorsed by NVIDIA Corporation or TechPowerUp.
 ## License
 
 Released under the [MIT License](LICENSE).
+
+
+## Code signing policy
+
+Maintainer, reviewer and release approver: Felipe Muniz (@fmuniztriana). GitHub access is protected by multi-factor authentication. Contributions from other authors are reviewed by the maintainer.
+
+NVIDIA BIOS Reader operates locally and does not collect or transmit user data.
+
+We are applying to the SignPath Foundation for free code signing. Approval is pending; existing releases must not be assumed to be signed by SignPath. If accepted, signing will use verifiable builds from this repository, with manual approval by the maintainer and MFA on the signing account. Signing attribution will be added after approval.
