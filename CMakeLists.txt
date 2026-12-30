@@ -80,6 +80,11 @@ include(CTest)
 if(BUILD_TESTING)
     add_test(NAME cli_help COMMAND nvidia-bios-reader-cli --help)
     add_test(NAME cli_version COMMAND nvidia-bios-reader-cli --version)
+
+    add_executable(nvbr_parser_tests tests/parser_tests.cpp)
+    target_link_libraries(nvbr_parser_tests PRIVATE nvbr_core)
+    nvbr_warnings(nvbr_parser_tests)
+    add_test(NAME parser COMMAND nvbr_parser_tests)
 endif()
 
 include(GNUInstallDirs)

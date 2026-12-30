@@ -79,6 +79,11 @@ electrical combinations, the observed RAMCFG convention defines the following
 | 14 | `01110` | M | H | L |
 | 15 | `01111` | M | H | H |
 
+On RTX 50 boards, GB202 and GB203 schematics list codes 0-4 and 7 with the
+levels above, with high at 1.8 V and midpoint at 0.6 V. The GB202 ROMs examined
+also map codes 8-11, which those schematics do not list. The reader therefore
+marks the levels of every other code on this generation as inferred.
+
 This electrical codebook and the VBIOS translation table are different
 layers. A code can exist electrically while being absent from a particular
 ROM's declared translation-table count. The reader reports only declared
@@ -107,6 +112,7 @@ physical memory using different clock conventions:
 | --- | ---: | ---: | ---: |
 | GDDR6 example | 7000 MHz | 1750 MHz (`MCLK / 4`) | 14000 Mb/s |
 | GDDR6X example | 11501 MHz | about 1437.6 MHz (`MCLK / 8`) | about 23002 Mb/s |
+| GDDR7 example | 14000 MHz | 1750 MHz (`MCLK / 8`) | 28000 Mb/s |
 
 The reader displays the firmware MCLK range directly and labels the converted
 device clock as inferred. Neither value is a P-state name, and a wide final
@@ -128,6 +134,48 @@ The reader classifies a profile as follows:
 | `UNAVAILABLE` | A compatible timing map/table was not located |
 
 A `0-0` range is treated as an unused slot and does not affect coverage.
+
+`OUT OF ORDER` is appended when RC, the row-cycle count in CONFIG0, falls as
+the clock rises. A row cycle takes a roughly fixed time, so its cycle count
+should not shrink at higher clocks. Examples from the examined ROMs:
+
+- `Skip` entries on AD102, AD103, and AD104 reference the IDs of a valid
+  profile in reverse, which suggests that this pattern is filler;
+- on GB202, the Micron entry selected by code 2 uses descending IDs from 20 to
+  14 and then `FF`;
+- on GB202, the Samsung entry selected by code 7 uses nearly sequential IDs
+  from 0 to 9, so its 11350-13249 MHz range references the record that another
+  Samsung entry uses at 5000-7499 MHz.
+
+Whether such profiles are unfinished is not known. Their effect has not been
+tested on hardware.
+
+## Blackwell (RTX 50) comparison
+
+Eight GB202 ROMs (VBIOS 98.02, Device ID `0x2B85`) were compared with 212
+Ampere and Ada ROMs. The table structure is unchanged, so the same parsing path
+applies:
+
+| Item | GA10x | AD10x | GB202 |
+| --- | --- | --- | --- |
+| Legacy image offset | `0x9200` or `0x9400` | `0x9400` | `0x38000` |
+| BIT token `M` version / length | 2 / 41 | 2 / 41 | 2 / 41 |
+| Declared physical codes | 14 | 14 | 13 |
+| Memory Information version / header | `10` / 7 | `10` / 7 | `10` / 7 |
+| Memory type code | `9`, `A` | `A` | `D` |
+| Organization codes | 0, 1, 2 | 2 | 3 |
+| Timing map version | `11` | `11` | `11` |
+| Used clock ranges | 7 | 7 | 10 |
+| Timing table version / stride | `20` / 76 | `20` / 80 or 84 | `20` / 105 |
+
+| Blackwell interpretation | Basis | Confidence |
+| --- | --- | --- |
+| Memory type `D` is GDDR7 | Only type on all eight RTX 5090 ROMs | Cross-validated |
+| Vendor codes 1, 6, and F | Codes 0-3 name the same vendors in GB202 schematics | Cross-validated |
+| Density code 6 is 16 Gbit | Sixteen devices give 32 GB; same schematics | Cross-validated |
+| Organization `3` is single-sided | Only code seen; board has sixteen devices on 512 bits | Inferred |
+| CONFIG0 layout | RC is within two cycles of RAS + RP in every record | Observed |
+| CONFIG1 through CONFIG5 layout | Carried over from earlier generations | Inferred |
 
 ## Decoded timing fields
 

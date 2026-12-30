@@ -58,6 +58,7 @@ struct StrapTranslationView {
     std::string electrical_levels;
     std::size_t target_group{};
     bool valid_target{};
+    bool levels_inferred{};
 };
 
 struct Document {

@@ -84,6 +84,7 @@ Frequently observed codes include:
 | Memory type | `3` | GDDR5 |
 | Memory type | `9` | GDDR6 |
 | Memory type | `A` | GDDR6X |
+| Memory type | `D` | GDDR7 |
 | Vendor | `1` | Samsung |
 | Vendor | `6` | Hynix |
 | Vendor | `F` | Micron |
@@ -169,10 +170,10 @@ range + base length + (g * extended length)
 `FF` means that group has no timing record for that range. A `0-0` range is an
 unused slot and should not affect coverage classification.
 
-On the validated GDDR6/GDDR6X ROMs, these low/high limits correlate with the
+On the examined GDDR6, GDDR6X, and GDDR7 ROMs, these low/high limits correlate with the
 high MCLK domain reported by NVIDIA tools, MODS/NVMT, and MSI Afterburner. For
 comparison with the lower memory-device clock commonly shown by GPU-Z, the
-current reader infers `MCLK / 4` for GDDR6 and `MCLK / 8` for GDDR6X. Preserve
+current reader infers `MCLK / 4` for GDDR6 and `MCLK / 8` for GDDR6X and GDDR7. Preserve
 the original range values when inspecting manually because these conversions
 are observational rather than part of the public table specification.
 
@@ -203,6 +204,7 @@ For one logical memory entry, read its timing ID in every used frequency range:
 - no `FF` references and every record is present: `FULL`;
 - a mixture of valid references and `FF`: `PARTIAL`;
 - all used ranges are `FF`: `EMPTY (all FF)`;
+- RC falls as the clock rises: add `OUT OF ORDER`;
 - an out-of-range ID or all-zero target record: invalid reference.
 
 This identifies table completeness, not runtime stability. Memory training,

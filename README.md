@@ -79,7 +79,8 @@ decoded field or physical board configuration.
 | TU102, TU104, and TU117 parsing | Regression exercised |
 | GA102, GA104, and GA106 parsing | Regression exercised; selected fields cross-validated |
 | AD102 and AD104 parsing | Regression exercised; experimental semantics |
-| Other Turing, Ampere, and Ada chips | Untested/experimental |
+| GB202 (RTX 5090, GDDR7) parsing | Regression exercised on eight ROMs; experimental semantics |
+| Other Turing, Ampere, Ada, and Blackwell chips | Untested/experimental |
 | VBIOS editing or flashing | Not supported |
 
 See [Format and confidence notes](docs/format-notes.md) for the distinction
@@ -161,12 +162,15 @@ built. Set `NVBR_BUILD_GUI=OFF` to disable the GUI explicitly.
 - `PARTIAL` means at least one used range has a timing and at least one is
   `FF`.
 - `EMPTY (all FF)` means the descriptor exists but every used range is `FF`.
+- `OUT OF ORDER` is added when RC falls as the clock rises. Some ranges then
+  reference timings used at another speed. This check relies on the inferred RC
+  field, and its effect on a working card has not been tested.
 - A `0-0` map slot is treated as unused and excluded from coverage.
 - Decoded CONFIG values are controller fields or cycle counts, not
   nanoseconds.
 - Timing ranges are shown in the NVIDIA/Afterburner MCLK domain. The
   memory-device clock is explicitly marked as inferred and calculated as
-  `MCLK / 4` for GDDR6 or `MCLK / 8` for GDDR6X.
+  `MCLK / 4` for GDDR6 or `MCLK / 8` for GDDR6X and GDDR7.
 - Organization labels such as clamshell describe the decoded profile and do
   not independently prove the physical topology of a particular board.
 

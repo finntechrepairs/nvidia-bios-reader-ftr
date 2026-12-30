@@ -7,6 +7,17 @@ and the project intends to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- experimental GeForce RTX 50 (Blackwell) support: GB202 identification, GDDR7
+  memory type, organization code 3, and MCLK/8 device clock;
+- GB203 and GB205 names, matched from published VBIOS versions only;
+- `OUT OF ORDER` timing status for profiles whose RC falls as the clock rises,
+  on every generation;
+- marking of strap levels that are inferred rather than checked against board
+  schematics on RTX 50;
+- parser tests that use synthetic ROM images.
+
 ### Planned
 
 - machine-readable JSON reports;

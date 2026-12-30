@@ -159,6 +159,7 @@ struct Analysis {
     std::size_t bit_offset{};
     std::string vbios_version;
     std::string chip;
+    std::uint8_t bios_family{};
     std::size_t info_offset{};
     std::size_t memory_token_offset{};
     std::size_t memory_info_offset{};
@@ -295,6 +296,11 @@ struct Analysis {
         case 0x9504: return "AD104";
         case 0x9506: return "AD106";
         case 0x9507: return "AD107";
+        case 0x9802: return "GB202";
+        // Matched from published VBIOS versions (98.03 on RTX 5080, 98.05 on
+        // RTX 5070); not yet exercised against ROMs.
+        case 0x9803: return "GB203";
+        case 0x9805: return "GB205";
         default: return "Unknown (BIOS code " + hex_value(code, 4) + ")";
     }
 }
@@ -325,6 +331,7 @@ void parse_info(
                  << std::setw(2) << static_cast<unsigned>(b4);
     result.vbios_version = version_text.str();
     result.chip = chip_from_bios_code(b3, b2);
+    result.bios_family = b3;
 }
 
 [[nodiscard]] std::string memory_type(std::uint8_t code) {
@@ -336,6 +343,7 @@ void parse_info(
         case 0x6: return "HBM2";
         case 0x9: return "GDDR6";
         case 0xA: return "GDDR6X";
+        case 0xD: return "GDDR7";
         case 0xF: return "Skip";
         default: return "Unknown " + hex_value(code);
     }
@@ -379,6 +387,14 @@ void parse_info(
             default: return "Unknown " + hex_value(code);
         }
     }
+    if (memory_type_code == 0xD) {
+        switch (code) {
+            // Inferred: the only code seen on RTX 5090 ROMs, whose boards carry
+            // sixteen devices on one 512-bit bus.
+            case 0x3: return "single-sided (inferred)";
+            default: return "Unknown " + hex_value(code);
+        }
+    }
     if (memory_type_code == 0x3) {
         switch (code) {
             case 0x2: return "double-sided clamshell";
@@ -397,6 +413,7 @@ void parse_info(
     switch (memory_type_code) {
         case 0x9: return 4.0; // GDDR6: NVIDIA/Afterburner MCLK to device clock.
         case 0xA: return 8.0; // GDDR6X: NVIDIA/Afterburner MCLK to device clock.
+        case 0xD: return 8.0; // GDDR7: 14000 MHz MCLK is shown as 1750 MHz (28 Gb/s).
         default: return 1.0;
     }
 }
@@ -585,7 +602,35 @@ void parse_timings(
     return std::all_of(raw.begin(), raw.end(), [](std::uint8_t byte) { return byte == 0; });
 }
 
-[[nodiscard]] std::string timing_status(
+// A profile whose row-cycle count (RC) falls while the clock rises cannot be a
+// coherent timing set: some ranges point at records meant for another speed.
+// Skip entries commonly hold such reversed or sequential filler IDs.
+[[nodiscard]] bool timings_out_of_order(
+    const Bytes& rom, const Analysis& analysis, std::size_t group) {
+    if (!analysis.timing_table || analysis.timing_table->stride < 4) {
+        return false;
+    }
+    const TimingTable& table = *analysis.timing_table;
+    std::vector<std::pair<std::uint16_t, std::uint32_t>> cycles;
+    for (const auto& range : analysis.timing_ranges) {
+        if ((range.low == 0 && range.high == 0) || group >= range.timing_ids.size()) {
+            continue;
+        }
+        const std::uint8_t id = range.timing_ids[group];
+        if (id >= table.record_count || timing_record_is_zero(rom, table, id)) {
+            continue;
+        }
+        const std::size_t offset = table.offset + table.header_length +
+            static_cast<std::size_t>(id) * table.stride;
+        cycles.emplace_back(range.low, field(rom.u32(offset), 0, 7));
+    }
+    std::stable_sort(cycles.begin(), cycles.end(),
+        [](const auto& left, const auto& right) { return left.first < right.first; });
+    return !std::is_sorted(cycles.begin(), cycles.end(),
+        [](const auto& left, const auto& right) { return left.second < right.second; });
+}
+
+[[nodiscard]] std::string timing_coverage(
     const Bytes& rom, const Analysis& analysis, std::size_t group) {
     if (!analysis.timing_table || analysis.timing_ranges.empty()) {
         return "UNAVAILABLE";
@@ -615,6 +660,15 @@ void parse_timings(
     if (any_valid && !any_ff) return "FULL";
     if (!any_valid && any_ff) return "EMPTY (all FF)";
     return "PARTIAL";
+}
+
+[[nodiscard]] std::string timing_status(
+    const Bytes& rom, const Analysis& analysis, std::size_t group) {
+    std::string status = timing_coverage(rom, analysis, group);
+    if (timings_out_of_order(rom, analysis, group)) {
+        status += ", OUT OF ORDER";
+    }
+    return status;
 }
 
 [[nodiscard]] Analysis analyze(const fs::path& path, const Bytes& rom) {
@@ -662,7 +716,14 @@ void parse_timings(
     return code < levels.size() ? std::string(levels[code]) : "not decoded";
 }
 
-[[nodiscard]] std::string physical_straps(const MemoryEntry& entry) {
+// GB202/GB203 board schematics list codes 0-4 and 7 with the same levels as
+// earlier generations. Other codes keep the older codebook as an assumption.
+[[nodiscard]] bool strap_levels_inferred(const Analysis& analysis, std::size_t code) {
+    return analysis.bios_family == 0x98 && code != 7 && code > 4;
+}
+
+[[nodiscard]] std::string physical_straps(
+    const Analysis& analysis, const MemoryEntry& entry) {
     if (entry.physical_straps.empty()) {
         return "not referenced by the translation table";
     }
@@ -671,12 +732,14 @@ void parse_timings(
         if (i != 0) output << ", ";
         const std::size_t code = entry.physical_straps[i];
         output << code << " (" << strap_levels(code)
+               << (strap_levels_inferred(analysis, code) ? " inferred" : "")
                << ", RAMCFG " << ramcfg_bits(code) << ')';
     }
     return output.str();
 }
 
-[[nodiscard]] std::string compact_physical_straps(const MemoryEntry& entry) {
+[[nodiscard]] std::string compact_physical_straps(
+    const Analysis& analysis, const MemoryEntry& entry) {
     if (entry.physical_straps.empty()) {
         return "Unmapped";
     }
@@ -685,6 +748,7 @@ void parse_timings(
         if (i != 0) output << ", ";
         const std::size_t code = entry.physical_straps[i];
         output << code << ": " << strap_levels(code)
+               << (strap_levels_inferred(analysis, code) ? "?" : "")
                << " (" << ramcfg_bits(code) << ')';
     }
     return output.str();
@@ -734,6 +798,7 @@ void parse_timings(
         out << "Physical " << physical
             << " / RAMCFG " << ramcfg_bits(physical)
             << " / " << strap_levels(physical)
+            << (strap_levels_inferred(analysis, physical) ? " (inferred)" : "")
             << " -> group " << target;
         if (target < analysis.memory_entries.size()) {
             out << " (entry " << (target + 1) << ')';
@@ -773,7 +838,7 @@ void parse_timings(
                 << "  Strap selector:  " << hex_value(entry.strap_code) << '\n'
                 << "  Variant/rev:     " << hex_value(entry.variant_index)
                 << " / " << hex_value(entry.revision_code) << '\n'
-                << "  Physical straps: " << physical_straps(entry) << '\n'
+                << "  Physical straps: " << physical_straps(analysis, entry) << '\n'
                 << "  Descriptor:      " << hex_value(entry.descriptor, 8) << '\n'
                 << "  Timing coverage: " << timing_status(rom, analysis, entry.index) << '\n';
         }
@@ -833,12 +898,17 @@ void parse_timings(
     }
 
     out << "Notes\n"
-        << "-----\n"
+        << "-----\n";
+    if (analysis.bios_family == 0x98) {
+        out << "- GeForce RTX 50 (Blackwell) support is experimental. L/M/H levels for codes 0-4 and 7 match GB202/GB203 board schematics; levels marked inferred are assumed from earlier generations.\n";
+    }
+    out
         << "- Density is per memory device; total VRAM cannot be derived from this descriptor alone.\n"
         << "- L/M/H describes the standard multilevel RAMCFG codebook; M is the midpoint voltage.\n"
         << "- Only physical codes inside the VBIOS-declared translation-table count are selectable mappings.\n"
         << "- Timing values are memory-controller register fields/cycle counts, not nanoseconds.\n"
-        << "- Timing-map ranges use the NVIDIA/Afterburner MCLK domain; device clock is inferred as MCLK/4 for GDDR6 and MCLK/8 for GDDR6X.\n"
+        << "- Timing-map ranges use the NVIDIA/Afterburner MCLK domain; device clock is inferred as MCLK/4 for GDDR6 and MCLK/8 for GDDR6X and GDDR7.\n"
+        << "- OUT OF ORDER means RC falls as the clock rises, so some ranges reference timings meant for another speed.\n"
         << "- This tool reads the ROM only and never modifies it.\n";
     return out.str();
 }
@@ -895,6 +965,7 @@ Document inspect_vbios(const fs::path& path) {
             strap_levels(physical),
             target,
             target < analysis.memory_entries.size(),
+            strap_levels_inferred(analysis, physical),
         });
     }
 
@@ -910,8 +981,8 @@ Document inspect_vbios(const fs::path& path) {
         memory.vendor = entry.vendor;
         memory.density = entry.density;
         memory.organization = entry.organization;
-        memory.physical_straps = compact_physical_straps(entry);
-        memory.physical_straps_detail = physical_straps(entry);
+        memory.physical_straps = compact_physical_straps(analysis, entry);
+        memory.physical_straps_detail = physical_straps(analysis, entry);
         memory.coverage = memory.skipped
             ? "N/A"
             : timing_status(rom, analysis, entry.index);

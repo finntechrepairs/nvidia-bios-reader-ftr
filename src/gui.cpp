@@ -451,20 +451,22 @@ private:
         add_header_tooltip(
             ListView_GetHeader(memory_list_), 5, tooltip_memory_ramcfg,
             L"Maps an electrical STRAP2/STRAP1/STRAP0 combination to a memory descriptor. "
-            L"L, M and H mean low, midpoint and high voltage. Unmapped means that no declared translation entry selects the descriptor.");
+            L"L, M and H mean low, midpoint and high voltage. Unmapped means that no declared translation entry selects the descriptor. "
+            L"A question mark means that the levels are inferred from earlier GPU generations.");
         add_header_tooltip(
             ListView_GetHeader(memory_list_), 6, tooltip_memory_status,
             L"FULL - every used clock range references a present, non-zero timing record.\n"
             L"PARTIAL - valid timing records and FF gaps are both present.\n"
             L"EMPTY (all FF) - no used clock range references a timing record.\n"
             L"INVALID REFERENCE - a timing ID is missing, outside the table, or points to an all-zero record.\n"
+            L"OUT OF ORDER - RC falls as the clock rises, so some ranges reference timings meant for another speed.\n"
             L"These labels describe table coverage, not proven runtime stability.");
         add_header_tooltip(
             ListView_GetHeader(timing_list_), 0, tooltip_timing_range,
             L"Index of the clock-range record in the timing map. A raw 0-0 range is an unused slot and does not affect coverage.");
         add_header_tooltip(
             ListView_GetHeader(timing_list_), 2, tooltip_timing_clock,
-            L"Memory-device clock comparable to GPU-Z: inferred as MCLK/4 for GDDR6 and MCLK/8 for GDDR6X. It is not a documented P-state name.");
+            L"Memory-device clock comparable to GPU-Z: inferred as MCLK/4 for GDDR6 and MCLK/8 for GDDR6X and GDDR7. It is not a documented P-state name.");
         add_header_tooltip(
             ListView_GetHeader(timing_list_), 1, tooltip_timing_mclk,
             L"Clock domain used by NVIDIA telemetry and tools such as MSI Afterburner. For example, 11501 MHz GDDR6X is about 1437.6 MHz at the memory device.");
