@@ -11,12 +11,23 @@ and the project intends to follow [Semantic Versioning](https://semver.org/).
 
 - experimental GeForce RTX 50 (Blackwell) support: GB202 identification, GDDR7
   memory type, organization code 3, and MCLK/8 device clock;
-- GB203 and GB205 names, matched from published VBIOS versions only;
+- GB203 and GB205 names, now exercised on 53 and 6 ROMs;
+- GB206 (RTX 5060, RTX 5060 Ti) and GB207 (RTX 5050) identification;
+- GP102, GV100, and GA100 identification;
+- GDDR5X memory type (code 8);
+- GDDR7 organization code 2 as double-sided, and GDDR7 density code 7 as
+  24 Gbit, both marked inferred;
+- a corpus run over 2,234 unique ROMs, recorded in the format notes;
 - `OUT OF ORDER` timing status for profiles whose RC falls as the clock rises,
   on every generation;
 - marking of strap levels that are inferred rather than checked against board
   schematics on RTX 50;
 - parser tests that use synthetic ROM images.
+
+### Changed
+
+- HBM2 density codes are shown as undecoded. They were shown with the sizes
+  used for GDDR devices, which do not fit HBM2 cards.
 
 ### Planned
 

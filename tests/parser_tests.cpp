@@ -179,6 +179,36 @@ void test_blackwell() {
     }
 }
 
+void test_blackwell_other_chips() {
+    // A double-sided card: codes seen on RTX 5060 Ti 16 GB and RTX PRO 6000 Blackwell ROMs.
+    const auto document = inspect(make_rom(0x98, 0x06, {
+        0x0260100D, 0x0A60611D, 0x0270144D, 0x0000033F}));
+    expect_equal(document.chip, "GB206", "chip");
+    expect_equal(document.memory.at(0).organization, "double-sided clamshell (inferred)", "GDDR7 organization 2");
+    expect_equal(document.memory.at(1).vendor, "Hynix", "vendor with bit 27 set");
+    expect_equal(document.memory.at(1).organization, "double-sided clamshell (inferred)", "organization ignores bit 27");
+    expect_equal(document.memory.at(2).density, "24 Gbit (inferred)", "GDDR7 density 7");
+    expect_equal(inspect(make_rom(0x98, 0x07, gddr7_descriptors)).chip, "GB207", "GB207");
+    expect_equal(inspect(make_rom(0x98, 0x03, gddr7_descriptors)).chip, "GB203", "GB203");
+    expect_equal(inspect(make_rom(0x98, 0x05, gddr7_descriptors)).chip, "GB205", "GB205");
+    expect_equal(inspect(make_rom(0x98, 0x08, gddr7_descriptors)).chip, "Unknown (BIOS code 0x9808)", "unknown chip stays unknown");
+}
+
+void test_older_chips() {
+    const auto pascal = inspect(make_rom(0x86, 0x02, {0x0350F008, 0x0000033F}));
+    expect_equal(pascal.chip, "GP102", "GP102");
+    expect_equal(pascal.memory.at(0).type, "GDDR5X", "GDDR5X type");
+    expect_equal(pascal.memory.at(0).density, "8 Gbit", "GDDR5X density");
+    const auto volta = inspect(make_rom(0x88, 0x00, {0x03301006, 0x0000033F}));
+    expect_equal(volta.chip, "GV100", "GV100");
+    expect_equal(volta.memory.at(0).type, "HBM2", "HBM2 type");
+    expect_equal(volta.memory.at(0).density, "Undecoded 0x3", "HBM2 density is not decoded");
+    expect_equal(inspect(make_rom(0x92, 0x00, {0x04A31886, 0x0000033F})).chip, "GA100", "GA100");
+    // Density 7 is only given a meaning on GDDR7.
+    expect_equal(inspect(make_rom(0x94, 0x04, {0x02701009, 0x0000033F})).memory.at(0).density,
+                 "Unknown 0x7", "density 7 on GDDR6");
+}
+
 void test_earlier_generation_unchanged() {
     const auto document = inspect(make_rom(0x94, 0x04, {
         0x02501009, 0x0250F119, 0x02506229, 0x0000033F}));
@@ -218,6 +248,8 @@ void test_truncated_rom() {
 int main() {
     try {
         test_blackwell();
+        test_blackwell_other_chips();
+        test_older_chips();
         test_earlier_generation_unchanged();
         test_truncated_rom();
     } catch (const std::exception& error) {

@@ -173,9 +173,55 @@ applies:
 | Memory type `D` is GDDR7 | Only type on all eight RTX 5090 ROMs | Cross-validated |
 | Vendor codes 1, 6, and F | Codes 0-3 name the same vendors in GB202 schematics | Cross-validated |
 | Density code 6 is 16 Gbit | Sixteen devices give 32 GB; same schematics | Cross-validated |
-| Organization `3` is single-sided | Only code seen; board has sixteen devices on 512 bits | Inferred |
+| Organization `3` is single-sided | Only code seen on GB202 RTX 5090 ROMs; board has sixteen devices on 512 bits | Inferred |
 | CONFIG0 layout | RC is within two cycles of RAS + RP in every record | Observed |
 | CONFIG1 through CONFIG5 layout | Carried over from earlier generations | Inferred |
+
+## Corpus run of January 2027
+
+The reader was run over 2,234 unique ROM hashes from a public BIOS collection.
+Every file parsed. The ROMs are not part of this repository.
+
+| Chip | ROMs | Chip | ROMs | Chip | ROMs |
+| --- | --- | --- | --- | --- | --- |
+| GP102 | 6 | GA102 | 677 | AD102 | 65 |
+| GV100 | 9 | GA103 | 1 | AD103 | 53 |
+| GA100 | 1 | GA104 | 506 | AD104 | 64 |
+| TU102 | 128 | GA106 | 131 | AD106 | 27 |
+| TU104 | 182 | GA107 | 22 | AD107 | 18 |
+| TU106 | 135 | GB202 | 38 | GB205 | 6 |
+| TU116 | 83 | GB203 | 53 | GB206 | 15 |
+| TU117 | 13 | | | GB207 | 1 |
+
+What the run added:
+
+| Finding | Basis | Confidence |
+| --- | --- | --- |
+| BIOS code `9806` is GB206 | 15 ROMs, Device IDs `0x2D04` and `0x2D05`, which the public PCI ID list gives to GB206 (RTX 5060 Ti, RTX 5060) | Cross-validated |
+| BIOS code `9807` is GB207 | One ROM, Device ID `0x2D83` (GB207, RTX 5050) in the PCI ID list | One sample |
+| BIOS codes `8602`, `8800`, `9200` are GP102, GV100, GA100 | 6, 9, and 1 ROMs whose Device IDs the PCI ID list gives to those chips | Cross-validated; GA100 one sample |
+| GB203 and GB205 names | Now exercised on 53 and 6 ROMs (Device IDs `0x2C02`, `0x2C05`, `0x2C34`, `0x2F04`) | Cross-validated |
+| Memory type `8` is GDDR5X | The Linux nouveau driver's `M0203E_TYPE_GDDR5X`; the only type on Titan X (Pascal) and Titan Xp ROMs | Cross-validated |
+| GDDR7 organization `2` is double-sided | Referenced only on RTX 5060 Ti 16 GB, RTX PRO 4000, 5000, and 6000 Blackwell. Never on RTX 5060, RTX 5060 Ti 8 GB, 5070, 5070 Ti, 5080, or 5090, which use only `3` | Inferred |
+| GDDR7 density `7` is 24 Gbit | Samsung entry on strap code 4 of all six RTX PRO 6000 Blackwell (96 GB) ROMs, where the RTX PRO 5000 48 GB ROM has density `6`. Also on four RTX 5060 ROMs, where it proves nothing | Inferred |
+| RTX 5050 (GB207) uses GDDR6 | Type `9` on every referenced entry of the one ROM, Samsung and Hynix 16 Gbit | One sample |
+| All five GB20x chips share one layout | 13 physical codes, Memory Information record length 22, timing stride 105 on all 113 ROMs | Observed |
+
+Raw patterns that are not decoded:
+
+- **Descriptor bit 27.** On GB203 and GB206 ROMs, 136 of 204 Hynix GDDR7
+  descriptors have bit 27 set (`0x0B60611D`, `0x0A60611D`). No Samsung or
+  Micron descriptor does, and no GB202 or GB205 descriptor does. The
+  organization field is read from bits 24 to 26, so it is not affected.
+- **Empty entries that a strap code selects.** The RTX 5050 ROM maps physical
+  code 1 to descriptor `0x00000119`: vendor 0, density 0, organization 0. It
+  is shown as read, with an unknown vendor.
+- **HBM2.** On GV100 and GA100 the density codes do not count memory devices
+  (a 12 GB Titan V and a 16 GB Tesla V100 share code 3), so the reader now
+  shows them as undecoded instead of as a size. Organization codes 0, 3, and 4
+  are also undecoded, and timing coverage is unavailable on the GA100 ROM.
+- **A Device ID that disagrees with a file's label.** One ROM labelled Titan V
+  32 GB has Device ID `0x1DBA`, which the PCI ID list names Quadro GV100.
 
 ## Decoded timing fields
 

@@ -79,8 +79,15 @@ decoded field or physical board configuration.
 | TU102, TU104, and TU117 parsing | Regression exercised |
 | GA102, GA104, and GA106 parsing | Regression exercised; selected fields cross-validated |
 | AD102 and AD104 parsing | Regression exercised; experimental semantics |
-| GB202 (RTX 5090, GDDR7) parsing | Regression exercised on eight ROMs; experimental semantics |
-| Other Turing, Ampere, Ada, and Blackwell chips | Untested/experimental |
+| GB202, GB203, GB205, GB206, and GB207 (RTX 50, RTX PRO Blackwell) parsing | Regression exercised on 113 ROMs; experimental semantics |
+| GA103, GA107, AD103, AD106, and AD107 parsing | Regression exercised |
+| GP102 (GDDR5, GDDR5X), GV100, and GA100 (HBM2) | Chip and memory type identified; HBM2 density, organization, and GA100 timings are not decoded |
+| Other chips | Untested/experimental |
+
+A later run in January 2027 read 2,234 unique ROM hashes without a parser
+failure. See
+[Format and confidence notes](docs/format-notes.md#corpus-run-of-january-2027)
+for the count per chip and what that run added.
 | VBIOS editing or flashing | Not supported |
 
 See [Format and confidence notes](docs/format-notes.md) for the distinction

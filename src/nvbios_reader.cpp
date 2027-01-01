@@ -281,6 +281,11 @@ struct Analysis {
     std::uint8_t family, std::uint8_t die) {
     const std::uint16_t code = (static_cast<std::uint16_t>(family) << 8U) | die;
     switch (code) {
+        // Pascal, Volta and GA100: every ROM examined with these codes carries a
+        // PCI Device ID that the public PCI ID list gives to the same chip.
+        case 0x8602: return "GP102";
+        case 0x8800: return "GV100";
+        case 0x9200: return "GA100";
         case 0x9002: return "TU102";
         case 0x9004: return "TU104";
         case 0x9006: return "TU106";
@@ -297,10 +302,10 @@ struct Analysis {
         case 0x9506: return "AD106";
         case 0x9507: return "AD107";
         case 0x9802: return "GB202";
-        // Matched from published VBIOS versions (98.03 on RTX 5080, 98.05 on
-        // RTX 5070); not yet exercised against ROMs.
         case 0x9803: return "GB203";
         case 0x9805: return "GB205";
+        case 0x9806: return "GB206";
+        case 0x9807: return "GB207";
         default: return "Unknown (BIOS code " + hex_value(code, 4) + ")";
     }
 }
@@ -341,6 +346,7 @@ void parse_info(
         case 0x2: return "GDDR3";
         case 0x3: return "GDDR5";
         case 0x6: return "HBM2";
+        case 0x8: return "GDDR5X";
         case 0x9: return "GDDR6";
         case 0xA: return "GDDR6X";
         case 0xD: return "GDDR7";
@@ -378,6 +384,21 @@ void parse_info(
     }
 }
 
+// The codes above count whole memory devices. HBM2 is packaged differently and
+// its codes have not been matched to anything, so they are shown undecoded.
+[[nodiscard]] std::string memory_density(
+    std::uint8_t memory_type_code, std::uint8_t code) {
+    if (memory_type_code == 0x6) {
+        return "Undecoded " + hex_value(code);
+    }
+    // Inferred: on GDDR7 this code is seen where 24 Gbit devices are the only
+    // way to reach the card's memory size (RTX PRO 6000 Blackwell, 96 GB).
+    if (memory_type_code == 0xD && code == 0x7) {
+        return "24 Gbit (inferred)";
+    }
+    return memory_density(code);
+}
+
 [[nodiscard]] std::string memory_organization(
     std::uint8_t memory_type_code, std::uint8_t code) {
     if (memory_type_code == 0x9 || memory_type_code == 0xA) {
@@ -389,8 +410,10 @@ void parse_info(
     }
     if (memory_type_code == 0xD) {
         switch (code) {
-            // Inferred: the only code seen on RTX 5090 ROMs, whose boards carry
-            // sixteen devices on one 512-bit bus.
+            // Inferred: 3 is the only code on cards with memory on one side
+            // (RTX 5060 to 5090). 2 is seen only on cards with memory on both
+            // sides (RTX 5060 Ti 16 GB, RTX PRO 4000/5000/6000 Blackwell).
+            case 0x2: return "double-sided clamshell (inferred)";
             case 0x3: return "single-sided (inferred)";
             default: return "Unknown " + hex_value(code);
         }
@@ -493,7 +516,7 @@ void parse_memory(
             entry.organization = "";
         } else {
             entry.vendor = memory_vendor(entry.vendor_code);
-            entry.density = memory_density(entry.density_code);
+            entry.density = memory_density(entry.memory_type_code, entry.density_code);
             entry.organization = memory_organization(
                 entry.memory_type_code, entry.organization_code);
         }
@@ -900,7 +923,7 @@ void parse_timings(
     out << "Notes\n"
         << "-----\n";
     if (analysis.bios_family == 0x98) {
-        out << "- GeForce RTX 50 (Blackwell) support is experimental. L/M/H levels for codes 0-4 and 7 match GB202/GB203 board schematics; levels marked inferred are assumed from earlier generations.\n";
+        out << "- GeForce RTX 50 (Blackwell) support is experimental. L/M/H levels for codes 0-4 and 7 match GB202/GB203 board schematics; levels marked inferred are assumed from earlier generations. No GB205, GB206 or GB207 schematic has been checked.\n";
     }
     out
         << "- Density is per memory device; total VRAM cannot be derived from this descriptor alone.\n"
